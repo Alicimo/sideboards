@@ -1,0 +1,72 @@
+<html>
+<head>
+    <title>Home Page</title>
+    <link rel="stylesheet" href="{{ url_for('static', path='/styles.css') }}" >
+    <link rel="stylesheet" type="text/css" href="https://cdn.datatables.net/v/dt/dt-1.10.25/cr-1.5.4/fc-3.3.3/fh-3.1.9/r-2.2.8/sc-2.0.4/datatables.min.css"/>
+	<script src="//ajax.googleapis.com/ajax/libs/jquery/3.5.1/jquery.min.js"></script>
+    <script type="text/javascript" src="https://cdn.datatables.net/v/dt/dt-1.10.25/cr-1.5.4/fc-3.3.3/fh-3.1.9/r-2.2.8/sc-2.0.4/datatables.min.js"></script>
+	<script src="//cdnjs.cloudflare.com/ajax/libs/jeditable.js/2.0.19/jquery.jeditable.min.js"></script>
+</head>
+<body>
+
+<h1>Counts</h1>
+{{counts | safe}}
+
+<h1>Maindeck</h1>
+{{maindeck | safe}}
+
+<h1>Sideboard</h1>
+{{sideboard | safe}}
+
+</body>
+<script type="text/javascript">
+$(document).ready(function(){
+    var tables = $('table.display').DataTable({
+        colReorder:     { fixedColumnsLeft: 2 },
+        searching:      false,
+        info:           false,
+        paging:         false,
+        order:          [],
+        autoWidth:      false,
+        columnDefs: [
+            { width: "10%", targets: '_all' },
+        ]
+    });
+    var mdTable = $('#maindeck').DataTable();
+	var sbTable = $('#sideboard').DataTable();
+    var counts = $('#counts').DataTable();
+    var tableArray = [mdTable, sbTable, counts];
+
+    function orderTables( order ){
+        tableArray.map( function(value) {
+            if (JSON.stringify(order) !== JSON.stringify(value.colReorder.order())) {
+                value.colReorder.order(order, true);
+            }
+        })
+    }
+
+    tables.on( 'column-reorder', function ( e, settings, details ) {
+        orderTables($('#'+settings.sTableId).DataTable().colReorder.order());
+    });
+
+	$('td', mdTable.rows().nodes()).editable(function(value, settings) {
+	    var col = $(this).index();
+	    var row = $(this).closest('tr').index();
+	    var cell = mdTable.cell( this );
+	    cell.data( value ).draw();
+        console.log(mdTable.column(col).data().map(Number).reduce( (a, b) => a+b, 0));
+		return(value);
+	}, {
+		type: "number",
+		step: 1
+	} );
+
+	$('td', sbTable.rows().nodes()).editable(function(value, settings) {
+		return(value);
+	}, {
+		type: "number",
+		step: 1
+	} );
+})
+</script>
+</html>

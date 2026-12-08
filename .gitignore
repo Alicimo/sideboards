@@ -1,0 +1,9 @@
+venv/
+.venv/
+.idea/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.Rhistory
+.DS_Store
+.~lock.*#

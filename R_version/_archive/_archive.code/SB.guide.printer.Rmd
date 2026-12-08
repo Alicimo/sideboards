@@ -1,0 +1,104 @@
+---
+title: "SB Guides for MTG"
+author: "Alistair Martin"
+date: '`r format(Sys.time(), "Last modified: %d %b %Y")`'
+output:
+  html_document:
+    df_print: paged
+    toc: yes
+  html_notebook:
+    toc: yes
+    toc_float: yes
+  pdf_document:
+    toc: yes
+layout: page
+---
+
+```{r}
+library(data.table)
+library(XLConnect)
+library(huxtable)
+library(dplyr)
+library(magick)
+options(huxtable.print = print_notebook)
+
+fname <- "~/Dropbox/mtg/Grixis.DS.SB.guide.xls"
+
+wb <- loadWorkbook(fname)
+dt <- data.table(readWorksheet(wb,getSheets(wb)[1]))
+dt[is.na(dt)] <- 0 
+
+MD.index <- 1:(which(dt$Card=="MD")-1)
+SB.index <- (which(dt$Card=="SB")+1):nrow(dt)
+
+x <- dt[c(MD.index,SB.index),-(1:2)]
+hc <- hclust(dist(t(x)))
+dt <- dt[,c(1:2,hc$order+2),with=F]
+
+dt <- dt[rowSums(dt[,-(1:2)])!=0,]
+MD.index <- 1:(which(dt$Card=="MD")-1)
+SB.index <- (which(dt$Card=="SB")+1):nrow(dt)
+```
+
+```{r}
+ht <- as_huxtable(dt,add_colnames = TRUE)
+ht[1,1] <- NA
+ht[ht==0] <- NA
+ht <- ht[,-2]
+ht <- ht[!(ht$Card %in% c("MD","SB")),]
+
+ht <- ht %>%  set_background_color(everywhere, evens, grey(.9)) %>% 
+  set_bold(1, everywhere, TRUE) %>%
+  set_bold(everywhere, 1, TRUE) %>%
+  set_align("centre") %>%
+  set_align(everywhere,1,"right") %>%
+  set_rotation(1,everywhere,90) %>% 
+  set_row_height(1,"50pt") %>%
+  set_valign(1,everywhere,"middle") %>%
+  set_bottom_border(1:(nrow(ht)-1),everywhere,1) %>%
+  set_bottom_border_color( grey(.8) ) %>%
+  set_bottom_border(tail(MD.index,1)-1,everywhere,5)
+
+ht
+```
+
+```{R,echo=F}
+lt <- paste0("\\documentclass[convert]{standalone}","\\pagestyle{empty}",
+             "\\nonstopmode",
+             report_latex_dependencies(as_string = T,quiet = T),
+             "\\usepackage[paperwidth=20in,paperheight=7in,noheadfoot,margin=1in]{geometry}",
+             "\\begin{document}", to_latex(ht),"\\end{document}",sep="\\n")
+cat(lt,file=paste0(fname,".tex"))
+cmd <- paste("pdflatex -shell-escape",paste0(fname,".tex"))
+invisible(system(cmd))
+cmd <- paste("mogrify","-background","white","-flatten",paste0(fname,".png"))
+invisible(system(cmd))
+cmd <- paste("mogrify","-trim",paste0(fname,".png"))
+invisible(system(cmd))
+```
+
+
+```{r}
+img <- image_read(paste0(fname,".png"))
+img.info <- image_info(img)
+
+if(img.info$height < img.info$width){
+  img <- image_rotate(img, 90)
+  img.info <- image_info(img)
+}
+if((img.info$height / img.info$width) > 1.4){
+  padding <- floor(img.info$height / 1.4) - img.info$width
+  img <- image_border(img, "white", paste0(padding/2,"x"))
+} else {
+  padding <- floor(img.info$width * 1.4) - img.info$height
+  img <- image_border(img, "white", paste0(padding/2,"x"))
+}
+img <- image_scale(img,paste0("x",3.4*300))
+img <- image_border(img, "black", paste0(ceiling(0.1*300/(2*1.4)),"x",0.1*300/2))
+image_write(img, path = paste0(fname,".png"), format = "png")
+```
+
+```{r}
+cmd <- paste("convert",paste0(fname,".png"),"-quality","100",paste0(fname,".pdf"))
+invisible(system(cmd))
+```
